@@ -90,6 +90,7 @@ button.chip:hover{border-color:var(--brass)}
 .chip.on{background:var(--brass-soft);border-color:var(--brass);color:var(--brass)}
 .chip.pro{color:var(--pro);border-color:color-mix(in srgb,var(--pro) 45%,transparent);background:var(--pro-soft)}
 .chip.contra{color:var(--contra);border-color:color-mix(in srgb,var(--contra) 45%,transparent);background:var(--contra-soft)}
+.chip.win{color:var(--brass-ink);background:var(--brass);border-color:var(--brass);font-weight:500}
 .chip.ex{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--warn);border-color:color-mix(in srgb,var(--warn) 50%,transparent);border-style:dashed}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 
@@ -586,6 +587,7 @@ function toast(msg){ const d = document.createElement('div'); d.textContent = ms
 const posChip = p => p==='Pro' ? '<span class="chip pro">Pro</span>' : p==='Contra' ? '<span class="chip contra">Contra</span>' : p ? `<span class="chip">${esc(p)}</span>` : '';
 const isMine = m => m && m.participated==='Ja';
 const isPractice = m => m && m.participated==='Übung';
+const resultChip = m => m && m.result ? `<span class="chip ${/^1\./.test(m.result)?'win':''}">${esc(m.result)}</span>` : '';
 const langChip = m => m && m.language ? `<span class="chip">${m.language==='Englisch'?'EN':'DE'}</span>` : '';
 const sideChip = p => p==='Pro' ? '<span class="chip pro">Regierung</span>' : p==='Contra' ? '<span class="chip contra">Opposition</span>' : posChip(p);
 const exChip = it => it && it.example ? '<span class="chip ex">Beispiel</span>' : '';
@@ -805,7 +807,7 @@ function vMine(){
   const n = l => all.filter(m=>m.language===l).length;
   const groups = lang ? [[lang, all.filter(m=>m.language===lang)]] : [['Deutsch', all.filter(m=>m.language==='Deutsch')], ['Englisch', all.filter(m=>m.language==='Englisch')], ['Ohne Sprache', all.filter(m=>m.language!=='Deutsch' && m.language!=='Englisch')]].filter(g=>g[1].length);
   const refl = m => S.journal.filter(j=>j.motionId===m.id).length;
-  const row = m => `<div class="row" role="button" tabindex="0" data-act="open" data-col="motions" data-id="${m.id}"><span class="d">${fmtShort(m.date)}</span><span class="t">${esc(m.title)}</span><span class="m">${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}</span><span class="s">${esc(m.role||'Rolle nicht angegeben')} · ${refl(m) ? `${refl(m)} Reflexion${refl(m)>1?'en':''}` : `<button class="mini" data-act="reflect" data-id="${m.id}">Reflexion schreiben</button>`}</span></div>`;
+  const row = m => `<div class="row" role="button" tabindex="0" data-act="open" data-col="motions" data-id="${m.id}"><span class="d">${fmtShort(m.date)}</span><span class="t">${esc(m.title)}</span><span class="m">${resultChip(m)}${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}</span><span class="s">${esc(m.role||'Rolle nicht angegeben')}${m.partner?` · mit ${esc(m.partner)}`:''} · ${refl(m) ? `${refl(m)} Reflexion${refl(m)>1?'en':''}` : `<button class="mini" data-act="reflect" data-id="${m.id}">Reflexion schreiben</button>`}</span></div>`;
   return `
   <header class="head"><div><div class="eyebrow">Selbst debattiert</div><h2>Meine Debatten</h2><p>Alle Motions, bei denen du selbst gesprochen hast, getrennt nach deutschen und englischen Debatten.</p></div>
     <div class="actions"><button class="btn primary" data-act="new" data-col="motions">Debatte eintragen</button></div></header>
@@ -1024,7 +1026,7 @@ function reviewsHtml(list, heading){
     const r = m.review;
     const hasNotes = String(m.line||'').trim() || String(m.rebuttals||'').trim();
     return `<details class="rev" ${i===0?'open':''}>
-      <summary><span class="d mono">${fmtShort(m.date)}</span><span class="rt-t">${esc(m.title)}</span><span class="chips">${langChip(m)}${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}${r?`<span class="chip">${(r.good||[]).length} ✓ · ${(r.errors||[]).length} ✗</span>`:''}</span></summary>
+      <summary><span class="d mono">${fmtShort(m.date)}</span><span class="rt-t">${esc(m.title)}</span><span class="chips">${resultChip(m)}${langChip(m)}${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}${r?`<span class="chip">${(r.good||[]).length} ✓ · ${(r.errors||[]).length} ✗</span>`:''}</span></summary>
       <div class="rev-body">
         ${r && r.summary ? `<p class="ri-tip t-og">${esc(r.summary)}</p>` : ''}
         <div class="rev-grid">
@@ -1126,6 +1128,7 @@ const SCHEMA = {
     {row:[{k:'date',l:'Datum der Debatte',t:'date'},{k:'category',l:'Themengebiet',t:'select',opts:['',...CATS]},{k:'language',l:'Sprache',t:'select',opts:['Deutsch','Englisch']}]},
     {row:[{k:'participated',l:'Selbst debattiert?',t:'select',opts:['Ja','Übung','Nein'],labels:{Ja:'Ja – unter „Meine Debatten“','Übung':'Übung – unter „Übungsmotionen“',Nein:'Nein – nur Archiv'}},{k:'position',l:'Eigene Seite',t:'select',opts:['Pro','Contra','Offen'],labels:{Pro:'Regierung (Pro)',Contra:'Opposition (Contra)',Offen:'Offen'}},{k:'format',l:'Format',t:'select',opts:['','BPS','OPD','Andere']}]},
     {k:'role',l:'Rolle / Sprecherposition',t:'text',list:'roles',ph:'z. B. Regierung · Erster Sprecher'},
+    {row:[{k:'result',l:'Ergebnis / Bewertung',t:'text',ph:'z. B. 1. Platz oder 47 Punkte'},{k:'partner',l:'Teampartner',t:'text',ph:'z. B. Jonas'}]},
     {k:'definition',l:'Definition & Kontext',t:'area',rows:3},
     {k:'pro',l:'Wichtigste Pro-Argumente',t:'area',lib:1,hint:'ein Argument pro Absatz'},
     {k:'contra',l:'Wichtigste Contra-Argumente',t:'area',lib:1},
@@ -1267,7 +1270,7 @@ function dMotion(m){
   const missing = Object.keys(labels).filter(k=>!String(m[k]||'').trim()).map(k=>labels[k]);
   return topBar(`${esc(m.category||'Ohne Themengebiet')} · ${fmtDate(m.date)} · ${motionStatus(m)}`, m.title,
     `<button class="btn primary" data-act="edit" data-col="motions" data-id="${m.id}">Bearbeiten</button><button class="btn" data-act="reflect" data-id="${m.id}">Debatte reflektieren</button><button class="btn" data-act="trainmotion" data-id="${m.id}">Im Trainer üben</button>${delBtn('motions',m.id)}`) +
-  `<div class="meta-line">${langChip(m)}${isMine(m)?'<span class="chip on">Selbst debattiert</span>':''}${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}${m.role?`<span class="chip">${esc(m.role)}</span>`:''}${(m.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}${exChip(m)}</div>
+  `<div class="meta-line">${langChip(m)}${isMine(m)?'<span class="chip on">Selbst debattiert</span>':''}${sideChip(m.position)}${m.format?`<span class="chip">${esc(m.format)}</span>`:''}${m.role?`<span class="chip">${esc(m.role)}</span>`:''}${m.partner?`<span class="chip">mit ${esc(m.partner)}</span>`:''}${resultChip(m)}${(m.tags||[]).map(t=>`<span class="chip">#${esc(t)}</span>`).join('')}${exChip(m)}</div>
   ${Object.keys(labels).map(k=>sec(labels[k], m[k])).join('')}
   ${missing.length ? `<p class="missing">Noch offen: ${missing.join(', ')}.</p>` : ''}
   ${js.length ? `<section class="sec"><h5>Reflexionen zu dieser Motion</h5>${linkedList(js.map(j=>['journal',j,j.takeaway||j.wentWell||'']))}</section>` : ''}
