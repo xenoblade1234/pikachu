@@ -1,4 +1,6 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Personal Debate Hub</title>
+<meta name="claude:search" content="Persönliches Debattier-Cockpit mit eigenen Debatten, Übungsmotionen, Argumentationsbibliothek, KI-Trainer, Fortschrittsanalyse und Nachschlagewerk zu BP und OPD. Dunkles, akademisches Layout mit Seitenleiste. Ähnlich einem Trainingsjournal oder Lernportfolio für Debattierclubs.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -583,6 +585,7 @@ function md(t){
 function toast(msg){ const d = document.createElement('div'); d.textContent = msg; $('#toast').appendChild(d); setTimeout(()=>d.remove(), 2800); }
 const posChip = p => p==='Pro' ? '<span class="chip pro">Pro</span>' : p==='Contra' ? '<span class="chip contra">Contra</span>' : p ? `<span class="chip">${esc(p)}</span>` : '';
 const isMine = m => m && m.participated==='Ja';
+const isPractice = m => m && m.participated==='Übung';
 const langChip = m => m && m.language ? `<span class="chip">${m.language==='Englisch'?'EN':'DE'}</span>` : '';
 const sideChip = p => p==='Pro' ? '<span class="chip pro">Regierung</span>' : p==='Contra' ? '<span class="chip contra">Opposition</span>' : posChip(p);
 const exChip = it => it && it.example ? '<span class="chip ex">Beispiel</span>' : '';
@@ -667,7 +670,7 @@ async function remove(col, id){
    UI-Zustand & Rendering
    ========================================================= */
 const ROUTES = [
-  ['dashboard','Übersicht'],['mine','Meine Debatten'],['motions','Motion-Archiv'],['journal','Debattenjournal'],['library','Argumente'],
+  ['dashboard','Übersicht'],['mine','Meine Debatten'],['practice','Übungsmotionen'],['motions','Motion-Archiv'],['journal','Debattenjournal'],['library','Argumente'],
   ['trainer','KI-Trainer'],['progress','Fortschritt'],['knowledge','Wissen']
 ];
 const ui = {
@@ -700,13 +703,13 @@ function render(){
   const st = $('#status');
   if(store.mode==='db'){ st.className = 'status ok'; st.innerHTML = '<i></i><span>'+(store.slow && store.loaded.size<COLS.length ? 'Daten noch nicht erreichbar – Anzeige evtl. veraltet.' : store.err ? 'Teilweise nicht erreichbar ('+esc(store.err)+')' : 'Gespeichert in deinem Konto, privat für dich.')+'</span>'; }
   else if(store.mode==='local'){ st.className = 'status loc'; st.innerHTML = '<i></i><span>Nur in diesem Browser gespeichert. Regelmäßig sichern.</span>'; }
-  const v = {dashboard:vDashboard, mine:vMine, motions:vMotions, journal:vJournal, library:vLibrary, trainer:vTrainer, progress:vProgress, knowledge:vKnowledge, search:vSearch}[ui.route] || vDashboard;
+  const v = {dashboard:vDashboard, mine:vMine, practice:vPractice, motions:vMotions, journal:vJournal, library:vLibrary, trainer:vTrainer, progress:vProgress, knowledge:vKnowledge, search:vSearch}[ui.route] || vDashboard;
   swap($('#main'), '<div class="wrap">'+v()+'</div>');
   if(ui.route==='trainer') afterTrainerRender();
   if(ui.sheet && ui.sheet.kind==='detail') renderSheet();
 }
 function renderNav(){
-  const counts = {mine:S.motions.filter(isMine).length, motions:S.motions.length, journal:S.journal.length, library:S.args.length, trainer:S.sessions.length};
+  const counts = {mine:S.motions.filter(isMine).length, practice:S.motions.filter(isPractice).length, motions:S.motions.length, journal:S.journal.length, library:S.args.length, trainer:S.sessions.length};
   const HIDDEN_TABS = ['motions','journal']; // vorerst ausgeblendet, Ansichten bleiben über Links erreichbar
   $('#nav').innerHTML = ROUTES.filter(([k])=>!HIDDEN_TABS.includes(k) || ui.route===k).map(([k,l])=>`<button data-act="go" data-r="${k}" class="${ui.route===k?'on':''}" ${ui.route===k?'aria-current="page"':''}><span class="lbl">${l}</span>${counts[k]!=null?`<span class="cnt">${counts[k]}</span>`:''}</button>`).join('');
 }
@@ -815,6 +818,16 @@ function vMine(){
   <div class="seg" role="group" aria-label="Sprache">${[['','Alle'],['Deutsch','Deutsch'],['Englisch','Englisch']].map(([k,l])=>`<button data-act="setf" data-f="mine.lang" data-v="${k}" class="${lang===k?'on':''}">${l}</button>`).join('')}</div>
   ${all.length ? groups.map(([g,ms])=>`<section class="panel"><div class="panel-h"><h3>${g==='Englisch'?'Englische Debatten':g==='Deutsch'?'Deutsche Debatten':'Ohne Sprachangabe'}</h3><span class="mono faint">${ms.length}</span></div>${ms.length?`<div class="rows">${ms.map(row).join('')}</div>`:'<p class="empty">Noch keine Debatte in dieser Sprache.</p>'}</section>`).join('') || '<section class="panel"><p class="empty">Noch keine Debatte in dieser Sprache.</p></section>'
   : `<section class="panel"><p class="empty"><b>Noch keine eigenen Debatten.</b> Trag eine Motion ein und wähle „Selbst debattiert: Ja“.</p></section>`}`;
+}
+
+/* ---------- Übungsmotionen ---------- */
+function vPractice(){
+  const list = S.motions.filter(isPractice);
+  return `
+  <header class="head"><div><div class="eyebrow">Training</div><h2>Übungsmotionen</h2><p>Motions, die du zum Üben oder in Spaß-Debatten vorbereitet hast. Sie zählen nicht zu deinen Clubdebatten, werden aber genauso ausgewertet.</p></div>
+    <div class="actions"><button class="btn primary" data-act="newpractice">Übungsmotion eintragen</button></div></header>
+  ${loadingNote()}
+  ${list.length ? reviewsHtml(list, 'Meine Übungsmotionen') : `<section class="panel"><p class="empty"><b>Noch keine Übungsmotionen.</b> Trag eine Motion ein und wähle bei „Selbst debattiert?“ die Option „Übung“.</p></section>`}`;
 }
 
 /* ---------- Motion-Archiv ---------- */
@@ -998,8 +1011,8 @@ function vProgress(){
 
 /* ---------- Analyse meiner Debatten (im Fortschritt) ---------- */
 const ERR_TYPES = ['Mechanismus fehlt','Behauptung ohne Beleg','Fehlschluss','Rebuttal verfehlt den Kern','Kein Weighing','Wichtiges Argument fehlt','Auftreten & Wortwahl','Unvollständig'];
-function reviewsHtml(){
-  const mine = S.motions.filter(isMine).sort(byDateDesc);
+function reviewsHtml(list, heading){
+  const mine = (list || S.motions.filter(isMine)).slice().sort(byDateDesc);
   if(!mine.length) return '';
   const counts = {};
   mine.forEach(m=>((m.review&&m.review.errors)||[]).forEach(e=>{ counts[e.type||'Sonstiges'] = (counts[e.type||'Sonstiges']||0)+1; }));
@@ -1025,7 +1038,7 @@ function reviewsHtml(){
       </div></details>`;
   };
   return `<section class="panel">
-    <div class="panel-h"><h3>Analyse meiner Debatten</h3><span class="mono faint">${reviewed}/${mine.length} ausgewertet</span></div>
+    <div class="panel-h"><h3>${esc(heading||'Analyse meiner Debatten')}</h3><span class="mono faint">${reviewed}/${mine.length} ausgewertet</span></div>
     ${ce.length ? `<div class="sec"><h5>Fehler nach Art · alle Debatten</h5><div class="hbars">${ce.map(([t,n])=>`<div class="hbar"><span>${esc(t)}</span><span class="track"><i class="${n>=3?'hi':''}" style="width:${(n/maxC*100).toFixed(0)}%"></i></span><span class="mono">${n}</span></div>`).join('')}</div></div>` : ''}
     <div class="revs">${mine.map(card).join('')}</div>
   </section>`;
@@ -1111,7 +1124,7 @@ const SCHEMA = {
   motions:[
     {k:'title',l:'Motion / Debattenfrage',t:'text',req:1,ph:'DH würde …'},
     {row:[{k:'date',l:'Datum der Debatte',t:'date'},{k:'category',l:'Themengebiet',t:'select',opts:['',...CATS]},{k:'language',l:'Sprache',t:'select',opts:['Deutsch','Englisch']}]},
-    {row:[{k:'participated',l:'Selbst debattiert?',t:'select',opts:['Ja','Nein'],labels:{Ja:'Ja – unter „Meine Debatten“',Nein:'Nein – nur Archiv'}},{k:'position',l:'Eigene Seite',t:'select',opts:['Pro','Contra','Offen'],labels:{Pro:'Regierung (Pro)',Contra:'Opposition (Contra)',Offen:'Offen'}},{k:'format',l:'Format',t:'select',opts:['','BPS','OPD','Andere']}]},
+    {row:[{k:'participated',l:'Selbst debattiert?',t:'select',opts:['Ja','Übung','Nein'],labels:{Ja:'Ja – unter „Meine Debatten“','Übung':'Übung – unter „Übungsmotionen“',Nein:'Nein – nur Archiv'}},{k:'position',l:'Eigene Seite',t:'select',opts:['Pro','Contra','Offen'],labels:{Pro:'Regierung (Pro)',Contra:'Opposition (Contra)',Offen:'Offen'}},{k:'format',l:'Format',t:'select',opts:['','BPS','OPD','Andere']}]},
     {k:'role',l:'Rolle / Sprecherposition',t:'text',list:'roles',ph:'z. B. Regierung · Erster Sprecher'},
     {k:'definition',l:'Definition & Kontext',t:'area',rows:3},
     {k:'pro',l:'Wichtigste Pro-Argumente',t:'area',lib:1,hint:'ein Argument pro Absatz'},
@@ -1394,6 +1407,7 @@ function msgHtml(t, streaming){
 function vTrainer(){
   const m = T.motion, started = T.turns.length>0;
   const archive = S.motions.filter(isMine).sort(byDateDesc);
+  const practiceM = S.motions.filter(isPractice).sort(byDateDesc);
   const recentS = [...S.sessions].sort(byDateDesc).slice(0,5);
   const sample = sampleState;
   const off = started ? 'disabled' : '';
@@ -1419,7 +1433,7 @@ function vTrainer(){
         ${m ? `<div class="motion-card"><span class="eyebrow">${esc(m.category?L(m.category,CAT_EN[m.category]||m.category):'')} · ${esc(srcLabel(m.src||''))}</span><span class="mt">${esc(m.title)}</span>${m.context?`<span class="muted" style="font-size:13px">${esc(m.context)}</span>`:''}</div>` : `<p class="empty">${T.mode==='check'?L('Optional für den Argument-Check.','Optional for the argument check.'):L('Wähle eine Motion.','Choose a motion.')}</p>`}
         <div class="inline-add"><select id="tCat" aria-label="${L('Themengebiet','Topic')}"><option value="">${L('Alle Themen','All topics')}</option>${CATS.map(c=>`<option value="${c}" ${T.cat===c?'selected':''}>${L(c,CAT_EN[c])}</option>`).join('')}</select><button class="btn" data-act="trandom" ${off}>${L('Zufällige Übungsmotion','Random practice motion')}</button></div>
         <div class="inline-add"><button class="btn ghost" data-act="tgen" ${started||sample==='none'?'disabled':''}>${L('Neue Motion von der KI','New motion from the AI')}</button></div>
-        ${archive.length ? `<div class="inline-add"><select id="tArch" aria-label="${L('Aus meinen Debatten','From my debates')}" ${off}><option value="">${L('Aus meinen Debatten …','From my debates …')}</option>${archive.map(x=>`<option value="${x.id}">${esc(clip(x.title,70))}</option>`).join('')}</select></div>` : ''}
+        ${archive.length||practiceM.length ? `<div class="inline-add"><select id="tArch" aria-label="${L('Aus meinen Debatten','From my debates')}" ${off}><option value="">${L('Aus meinen Debatten …','From my debates …')}</option>${archive.length?`<optgroup label="${L('Meine Debatten','My debates')}">${archive.map(x=>`<option value="${x.id}">${esc(clip(x.title,70))}</option>`).join('')}</optgroup>`:''}${practiceM.length?`<optgroup label="${L('Übungsmotionen','Practice motions')}">${practiceM.map(x=>`<option value="${x.id}">${esc(clip(x.title,70))}</option>`).join('')}</optgroup>`:''}</select></div>` : ''}
         <div class="inline-add"><input type="text" id="tOwn" data-keep placeholder="${L('Eigene Motion eingeben','Enter your own motion')}" aria-label="${L('Eigene Motion','Own motion')}" ${off}><button class="btn" data-act="town" ${off}>${L('Übernehmen','Use')}</button></div>
       </section>
       ${T.mode!=='check' ? `<section class="panel"><div class="panel-h"><h3>${L('Deine Seite','Your side')}</h3></div>
@@ -1715,6 +1729,7 @@ document.addEventListener('click', async ev => {
     case 'toggleskill': { const k = el.dataset.k; ui.pf.on.has(k) ? ui.pf.on.delete(k) : ui.pf.on.add(k); render(); break; }
     case 'analyze': analyzePatterns(); break;
     case 'reviewai': reviewDebate(id); break;
+    case 'newpractice': openSheet({kind:'edit', col:'motions', id:null, preset:{date:today(), position:'Pro', language:'Deutsch', participated:'Übung', tags:['Übung']}}); break;
     case 'closeanalysis': ui.analysis = null; render(); break;
     case 'roleinfo': openSheet({kind:'raw', html:roleInfoHtml(el.dataset.role)}); break;
     case 'kbsec': ui.kb.sec = el.dataset.sec; ui.kb.q = ''; render(); break;
@@ -1819,3 +1834,4 @@ initStore();
 getSample().then(()=>{ if(ui.route==='trainer') render(); });
 })();
 </script>
+</body></html>
